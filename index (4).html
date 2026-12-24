@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pesos AR → UY</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f4f8;--card:#fff;--tx:#131722;--ac:#2563eb}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#1a1f29;--tx:#eef1f6}}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:420px;margin:auto;padding:20px}
+section{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin-top:6px;border-radius:10px;border:1px solid #8886;background:var(--card);color:var(--tx)}
+#ars{font-size:1.8rem}
+output{display:block;font-size:1.8rem;font-weight:700;color:var(--ac)}
+small{opacity:.7}
+</style>
+</head>
+<body>
+<main>
+<h1>AR$ → US$ → UY$</h1>
+<section>
+<label>Pesos argentinos<input id="ars" inputmode="decimal" placeholder="100000"></label>
+<label>Dólar en Argentina<select id="tipo"><option value="blue">Blue</option><option value="oficial">Oficial</option><option value="bolsa">MEP</option><option value="tarjeta">Tarjeta</option></select></label>
+</section>
+<section>Dólares<output id="usd">US$ 0</output></section>
+<section>Pesos uruguayos<output id="uyu">$U 0</output></section>
+<section>
+<label>AR$ por 1 US$<input id="ra" inputmode="decimal"></label>
+<label>UY$ por 1 US$<input id="ru" inputmode="decimal"></label>
+<button id="act">Actualizar cotizaciones</button>
+<small id="estado"></small>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const num=v=>{v=v.trim();if(v.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(v))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)||0};
+const f=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2});
+let ar={};
+function calc(){
+  const r=num($('ra').value),u=r?num($('ars').value)/r:0;
+  $('usd').textContent='US$ '+f(u);
+  $('uyu').textContent='$U '+f(u*num($('ru').value));
+}
+function elegir(){const c=ar[$('tipo').value];if(c)$('ra').value=f(c);calc()}
+async function json(url){const r=await fetch(url);if(!r.ok)throw 0;return r.json()}
+async function cargar(){
+  $('estado').textContent='Actualizando…';
+  try{
+    const[a,u]=await Promise.all([json('https://dolarapi.com/v1/dolares'),json('https://uy.dolarapi.com/v1/cotizaciones/usd')]);
+    a.forEach(d=>ar[d.casa]=d.venta);
+    $('ru').value=f(u.compra);
+    elegir();
+    $('estado').textContent='Actualizado: '+new Date().toLocaleString('es-AR');
+  }catch(e){$('estado').textContent='No se pudieron cargar. Escribí las cotizaciones a mano.'}
+}
+['ars','ra','ru'].forEach(i=>$(i).oninput=calc);
+$('tipo').onchange=elegir;
+$('act').onclick=cargar;
+cargar();
+setInterval(()=>{if(!document.hidden)cargar()},60000);
+document.onvisibilitychange=()=>{if(!document.hidden)cargar()};
+</script>
+</body>
+</html>
